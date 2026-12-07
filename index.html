@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>AstraCRM: проверка связи</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #15171a; --muted: #5d6470; --line: #e3e6eb;
+    --card: #f6f7f9; --accent: #1f5eff; --accent-fg: #ffffff;
+    --ok: #127a3a; --bad: #b42318; --warn: #9a6700;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101215; --fg: #eceef1; --muted: #9aa1ad; --line: #2a2e35;
+      --card: #191c21; --accent: #5b8cff; --accent-fg: #0b0d10;
+      --ok: #4cc47a; --bad: #ff7b6e; --warn: #e0b341;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 14px 0; }
+  ol { padding-left: 20px; margin: 6px 0; }
+  li { margin: 4px 0; }
+  label.q { display: block; font-weight: 600; margin: 12px 0 6px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button {
+    flex: 1 1 auto; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit;
+  }
+  .seg button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  input[type=text] {
+    width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit;
+  }
+  .primary {
+    display: block; width: 100%; min-height: 52px; margin-top: 16px; border: 0; border-radius: 12px;
+    background: var(--accent); color: var(--accent-fg); font-weight: 600; font-size: 17px; font-family: inherit;
+  }
+  .primary:disabled { opacity: .5; }
+  .secondary {
+    display: block; width: 100%; min-height: 48px; margin-top: 10px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-weight: 600; font-size: 16px; font-family: inherit;
+  }
+  progress { width: 100%; height: 10px; }
+  #status { font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  pre {
+    white-space: pre-wrap; word-break: break-word; font: 11px/1.35 ui-monospace, Menlo, monospace;
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; max-height: 50vh; overflow: auto;
+  }
+  .hidden { display: none; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Проверка связи с AstraCRM</h1>
+  <p class="muted">Страница проверяет, доходят ли запросы с вашего телефона до серверов AstraCRM, и собирает отчёт для нашей поддержки. Ничего устанавливать не нужно.</p>
+
+  <section id="intro">
+    <div class="card">
+      <strong>Перед началом</strong>
+      <ol>
+        <li>Выключите VPN, если он есть.</li>
+        <li>На iPhone выключите «Частный узел iCloud»: Настройки, ваше имя, iCloud, Частный узел.</li>
+        <li>Подключитесь к тому интернету, где AstraCRM Pro не работает. Если не работает мобильный, выключите Wi‑Fi.</li>
+      </ol>
+    </div>
+
+    <label class="q">Какой интернет сейчас?</label>
+    <div class="seg" data-name="net">
+      <button type="button" data-v="мобильный">Мобильный</button>
+      <button type="button" data-v="Wi-Fi">Wi‑Fi</button>
+    </div>
+
+    <label class="q" for="isp">Оператор или провайдер</label>
+    <input id="isp" type="text" placeholder="Например, МегаФон, МТС, Ростелеком" autocomplete="off">
+
+    <label class="q">AstraCRM Pro сейчас работает?</label>
+    <div class="seg" data-name="app">
+      <button type="button" data-v="да">Да</button>
+      <button type="button" data-v="нет">Нет</button>
+      <button type="button" data-v="через раз">Через раз</button>
+    </div>
+
+    <button id="start" class="primary" type="button">Начать проверку</button>
+    <p class="muted">Проверка займёт от 1 до 3 минут. Не закрывайте страницу и не блокируйте экран.</p>
+  </section>
+
+  <section id="run" class="hidden">
+    <div class="card">
+      <div id="status">Готовим проверку</div>
+      <progress id="bar" max="100" value="0"></progress>
+      <p id="sub" class="muted"></p>
+    </div>
+  </section>
+
+  <section id="done" class="hidden">
+    <div class="card">
+      <strong>Готово. Отправьте отчёт в поддержку AstraCRM.</strong>
+      <p class="muted">Код проверки: <span id="code"></span></p>
+      <button id="share" class="primary" type="button">Отправить отчёт</button>
+      <button id="copy" class="secondary" type="button">Скопировать текст</button>
+      <button id="again" class="secondary" type="button">Проверить ещё раз</button>
+      <p id="copied" class="muted hidden">Текст скопирован. Вставьте его в чат с поддержкой.</p>
+    </div>
+    <div id="privwarn" class="card warn hidden"></div>
+    <table id="summary"></table>
+    <p class="muted">Полный текст отчёта:</p>
+    <pre id="report"></pre>
+  </section>
+
+  <p class="muted" style="margin-top:24px">Проверка с компьютера на Windows: <a href="windows/astra-netcheck.cmd" download>скачать файл проверки</a>. Запустите его двойным щелчком, результат появится на рабочем столе.</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var TIMEOUT_MS = 12000;
+  var ROUNDS = 6;
+  var PAUSE_MS = 1500;
+
+  var OURS = [
+    { id: 'api', label: 'api.astracrm.pro', url: 'https://api.astracrm.pro/api/v1/health/ping' },
+    { id: 'my', label: 'my.astracrm.pro', url: 'https://my.astracrm.pro/' },
+    { id: 'rt', label: 'rt.astracrm.pro', url: 'https://rt.astracrm.pro/' },
+    { id: 'ip4', label: '135.106.143.100 без имени (TLS без SNI)', url: 'https://135.106.143.100/', literal: true },
+    { id: 'ip6', label: '[2a00:ab00:1403:7::100] без имени (TLS без SNI)', url: 'https://[2a00:ab00:1403:7::100]/', literal: true, v6: true }
+  ];
+  var CONTROLS = [
+    { id: 'ya', label: 'ya.ru (контроль)', url: 'https://ya.ru/favicon.ico' },
+    { id: 'gos', label: 'gosuslugi.ru (контроль)', url: 'https://www.gosuslugi.ru/favicon.ico' },
+    { id: 'sel', label: 'selectel.ru (контроль, тот же хостинг)', url: 'https://selectel.ru/favicon.ico' },
+    { id: 'goo', label: 'google.com (контроль)', url: 'https://www.google.com/favicon.ico' }
+  ];
+
+  var answers = { net: '', app: '' };
+  var reportText = '';
+  var reportCode = '';
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; }
+  function hms(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + pad(d.getMilliseconds(), 3); }
+  function isoUtc(d) { return d.toISOString().replace('T', ' ').replace('Z', ' UTC'); }
+  function tzOffset(d) {
+    var m = -d.getTimezoneOffset(), s = m >= 0 ? '+' : '-'; m = Math.abs(m);
+    return 'UTC' + s + pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  }
+  function localStamp(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hms(d) + ' ' + tzOffset(d);
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function rnd() { return Math.random().toString(36).slice(2, 10); }
+  function bust(url) { return url + (url.indexOf('?') < 0 ? '?' : '&') + 'nc=' + rnd(); }
+
+  function setStatus(main, sub, pct) {
+    $('status').textContent = main;
+    $('sub').textContent = sub || '';
+    if (pct != null) $('bar').value = pct;
+  }
+
+  document.querySelectorAll('.seg').forEach(function (seg) {
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      b.setAttribute('aria-pressed', 'true');
+      answers[seg.getAttribute('data-name')] = b.getAttribute('data-v');
+    });
+  });
+
+  function iosVersion(ua) {
+    var m = ua.match(/OS (\d+)[_.](\d+)(?:[_.](\d+))? like Mac OS X/);
+    if (!m) return null;
+    return m[1] + '.' + m[2] + (m[3] ? '.' + m[3] : '');
+  }
+
+  async function getJson(url, ms, headers) {
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, ms || 8000);
+    var t0 = performance.now();
+    try {
+      var r = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: ctrl.signal, headers: headers || {} });
+      var j = await r.json();
+      return { ok: true, data: j, ms: Math.round(performance.now() - t0) };
+    } catch (e) {
+      return { ok: false, err: (ctrl.signal.aborted ? 'таймаут' : (e && e.message) || String(e)), ms: Math.round(performance.now() - t0) };
+    } finally { clearTimeout(t); }
+  }
+
+  async function probe(target) {
+    var ctrl = new AbortController();
+    var started = new Date();
+    var t0 = performance.now();
+    var timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
+    var res;
+    try {
+      await fetch(bust(target.url), { mode: 'no-cors', cache: 'no-store', credentials: 'omit', redirect: 'follow', signal: ctrl.signal });
+      res = { kind: 'OK' };
+    } catch (e) {
+      res = ctrl.signal.aborted
+        ? { kind: 'TIMEOUT', err: 'нет ответа за ' + (TIMEOUT_MS / 1000) + ' с' }
+        : { kind: 'FAIL', err: (e && (e.name + ': ' + e.message)) || String(e) };
+    } finally { clearTimeout(timer); }
+    res.ms = Math.round(performance.now() - t0);
+    res.started = started;
+    res.target = target;
+    return res;
+  }
+
+  function median(a) {
+    if (!a.length) return null;
+    var s = a.slice().sort(function (x, y) { return x - y; });
+    var m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+  }
+
+  function describe(target, kind) {
+    if (target.literal) {
+      if (kind === 'FAIL') return 'сервер ответил (ожидаемая ошибка сертификата)';
+      if (kind === 'TIMEOUT') return 'НЕТ ОТВЕТА';
+      return 'ответ получен';
+    }
+    if (kind === 'OK') return 'OK';
+    if (kind === 'TIMEOUT') return 'НЕТ ОТВЕТА';
+    return 'ОШИБКА';
+  }
+
+  async function run() {
+    $('intro').classList.add('hidden');
+    $('done').classList.add('hidden');
+    $('run').classList.remove('hidden');
+    window.scrollTo(0, 0);
+
+    reportCode = 'NC-' + rnd().slice(0, 6).toUpperCase();
+    var startedAt = new Date();
+    var L = [];
+    var ua = navigator.userAgent;
+    var ios = iosVersion(ua);
+
+    L.push('AstraCRM: проверка связи из браузера');
+    L.push('Код проверки: ' + reportCode);
+    L.push('Начало: ' + localStamp(startedAt) + '  |  ' + isoUtc(startedAt));
+    L.push('Устройство: ' + ua);
+    if (ios) L.push('iOS: ' + ios + (parseInt(ios, 10) >= 26 ? '  (iOS 26+: TLS ClientHello с X25519MLKEM768, около 1,5 КБ)' : ''));
+    L.push('Интернет (со слов): ' + (answers.net || 'не указан'));
+    L.push('Оператор (со слов): ' + (($('isp').value || '').trim() || 'не указан'));
+    L.push('Приложение сейчас работает (со слов): ' + (answers.app || 'не указано'));
+    L.push('');
+
+    // 1. Public IP
+    setStatus('Определяем ваш IP-адрес', '', 3);
+    var ip4 = await getJson('https://ipinfo.io/json', 8000);
+    if (!ip4.ok) ip4 = await getJson('https://api.ipify.org?format=json', 8000);
+    var ip6 = await getJson('https://v6.ipinfo.io/json', 6000);
+    if (!ip6.ok) ip6 = await getJson('https://api6.ipify.org?format=json', 6000);
+    var hasV6 = !!(ip6.ok && ip6.data && ip6.data.ip && ip6.data.ip.indexOf(':') >= 0);
+
+    L.push('== Публичный IP клиента ==');
+    function ipLine(tag, r) {
+      if (!r.ok) return tag + ': не определён (' + r.err + ')';
+      var d = r.data || {};
+      return tag + ': ' + (d.ip || '?') + (d.org ? '  ' + d.org : '') + (d.city ? '  ' + d.city : '') + (d.region ? ', ' + d.region : '') + (d.hostname ? '  ' + d.hostname : '');
+    }
+    L.push(ipLine('IPv4', ip4));
+    L.push(ipLine('IPv6', ip6));
+
+    var relay = false;
+    [ip4, ip6].forEach(function (r) {
+      var org = r.ok && r.data && r.data.org ? String(r.data.org) : '';
+      var cc = r.ok && r.data && r.data.country ? String(r.data.country) : '';
+      if (/cloudflare|akamai|fastly|apple/i.test(org) || (cc && cc !== 'RU')) relay = true;
+    });
+    if (relay) {
+      L.push('ВНИМАНИЕ: адрес не похож на российского оператора. Вероятно, включён VPN или «Частный узел iCloud». Результат может не совпадать с тем, что видит приложение.');
+    }
+    L.push('');
+
+    // 2. DNS over HTTPS
+    setStatus('Проверяем DNS', '', 8);
+    L.push('== DNS для api.astracrm.pro (через DNS-over-HTTPS) ==');
+    var dnsSources = [
+      { name: 'dns.google', url: function (t) { return 'https://dns.google/resolve?name=api.astracrm.pro&type=' + t; }, h: {} },
+      { name: 'cloudflare-dns.com', url: function (t) { return 'https://cloudflare-dns.com/dns-query?name=api.astracrm.pro&type=' + t; }, h: { 'accept': 'application/dns-json' } }
+    ];
+    for (var i = 0; i < dnsSources.length; i++) {
+      for (var t of ['A', 'AAAA']) {
+        var r = await getJson(dnsSources[i].url(t), 6000, dnsSources[i].h);
+        var val = r.ok
+          ? ((r.data.Answer || []).map(function (a) { return a.data; }).join(', ') || 'пусто')
+          : 'ошибка: ' + r.err;
+        L.push(dnsSources[i].name + ' ' + t + ': ' + val);
+      }
+    }
+    L.push('Ожидается: A 135.106.143.100, AAAA 2a00:ab00:1403:7::100');
+    L.push('');
+
+    // 3. Probes
+    var targets = OURS.filter(function (x) { return !x.v6 || hasV6; }).concat(CONTROLS);
+    var all = [];
+    L.push('== Запросы HTTPS (аналог curl), ' + ROUNDS + ' кругов, таймаут ' + (TIMEOUT_MS / 1000) + ' с ==');
+    L.push('время (локальное)  цель  результат  длительность, мс  ошибка');
+    for (var round = 1; round <= ROUNDS; round++) {
+      setStatus('Проверяем доступность серверов', 'Круг ' + round + ' из ' + ROUNDS, 10 + Math.round(85 * (round - 1) / ROUNDS));
+      var results = await Promise.all(targets.map(probe));
+      results.forEach(function (r) {
+        all.push(r);
+        L.push(hms(r.started) + '  ' + r.target.label + '  ' + describe(r.target, r.kind) + '  ' + r.ms + (r.err ? '  ' + r.err : ''));
+      });
+      if (round < ROUNDS) await sleep(PAUSE_MS);
+    }
+    L.push('');
+
+    // 4. Summary
+    var rows = targets.map(function (tg) {
+      var rs = all.filter(function (r) { return r.target === tg; });
+      var ok = rs.filter(function (r) { return r.kind === 'OK'; });
+      var fail = rs.filter(function (r) { return r.kind === 'FAIL'; });
+      var to = rs.filter(function (r) { return r.kind === 'TIMEOUT'; });
+      var reached = tg.literal ? ok.length + fail.length : ok.length;
+      return { t: tg, n: rs.length, ok: ok.length, fail: fail.length, to: to.length, reached: reached,
+               med: median((tg.literal ? ok.concat(fail) : ok).map(function (r) { return r.ms; })) };
+    });
+    L.push('== Итог ==');
+    rows.forEach(function (x) {
+      L.push(x.t.label + ': дошло ' + x.reached + ' из ' + x.n + (x.to ? ', без ответа ' + x.to : '') + (!x.t.literal && x.fail ? ', ошибок ' + x.fail : '') + (x.med != null ? ', медиана ' + x.med + ' мс' : ''));
+    });
+
+    function by(id) { return rows.filter(function (x) { return x.t.id === id; })[0]; }
+    var oursNamed = ['api', 'my', 'rt'].map(by);
+    var namedLost = oursNamed.reduce(function (s, x) { return s + x.to + x.fail; }, 0);
+    var namedTotal = oursNamed.reduce(function (s, x) { return s + x.n; }, 0);
+    var lit = ['ip4', 'ip6'].map(by).filter(Boolean);
+    var litLost = lit.reduce(function (s, x) { return s + x.to; }, 0);
+    var ctrl = CONTROLS.map(function (c) { return by(c.id); });
+    var ctrlLost = ctrl.reduce(function (s, x) { return s + x.to + x.fail; }, 0);
+
+    L.push('');
+    L.push('== Вывод ==');
+    if (namedLost === 0) {
+      L.push('В момент проверки все запросы к AstraCRM прошли.');
+    } else {
+      L.push('Запросы к серверам AstraCRM по имени сайта: не прошло ' + namedLost + ' из ' + namedTotal + '.');
+      L.push(ctrlLost === 0 ? 'Контрольные сайты, включая selectel.ru на том же хостинге, при этом открывались без сбоев.' : 'Сбои были и на контрольных сайтах: ' + ctrlLost + '.');
+      if (lit.length) {
+        L.push(litLost === 0
+          ? 'TLS к тем же IP-адресам без имени сайта (без SNI) доходил до сервера каждый раз. Значит, блокируется соединение именно с именем *.astracrm.pro, а не сам адрес.'
+          : 'TLS к тем же IP-адресам без имени сайта тоже не доходил (' + litLost + ' раз).');
+      }
+    }
+    L.push('Трассировка (mtr) из браузера недоступна. Обратная трассировка снимается с сервера AstraCRM по IP из этого отчёта.');
+    var endedAt = new Date();
+    L.push('Окончание: ' + localStamp(endedAt) + '  |  ' + isoUtc(endedAt));
+
+    reportText = L.join('\n');
+    showDone(rows, relay);
+  }
+
+  function showDone(rows, relay) {
+    setStatus('Готово', '', 100);
+    $('run').classList.add('hidden');
+    $('done').classList.remove('hidden');
+    $('code').textContent = reportCode;
+    $('report').textContent = reportText;
+    $('copied').classList.add('hidden');
+    var pw = $('privwarn');
+    if (relay) {
+      pw.textContent = 'Похоже, включён VPN или «Частный узел iCloud». Выключите их и пройдите проверку ещё раз, иначе отчёт не покажет проблему.';
+      pw.classList.remove('hidden');
+    } else { pw.classList.add('hidden'); }
+    var tb = $('summary');
+    tb.innerHTML = '';
+    rows.forEach(function (x) {
+      var tr = document.createElement('tr');
+      var good = x.reached === x.n;
+      tr.innerHTML = '<td></td><td class="n"></td>';
+      tr.children[0].textContent = x.t.label;
+      tr.children[1].textContent = x.reached + ' из ' + x.n;
+      tr.children[1].className = 'n ' + (good ? 'ok' : 'bad');
+      tb.appendChild(tr);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  $('start').addEventListener('click', function () {
+    $('start').disabled = true;
+    run().catch(function (e) {
+      reportText = (reportText || '') + '\nОшибка страницы: ' + (e && e.message);
+      showDone([], false);
+    }).finally(function () { $('start').disabled = false; });
+  });
+
+  $('again').addEventListener('click', function () {
+    $('done').classList.add('hidden');
+    $('intro').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  });
+
+  $('copy').addEventListener('click', async function () {
+    try {
+      await navigator.clipboard.writeText(reportText);
+    } catch (e) {
+      var ta = document.createElement('textarea');
+      ta.value = reportText; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+    $('copied').classList.remove('hidden');
+  });
+
+  $('share').addEventListener('click', async function () {
+    var name = 'astracrm-netcheck-' + reportCode + '.txt';
+    try {
+      if (window.File && navigator.canShare) {
+        var file = new File([reportText], name, { type: 'text/plain' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Проверка связи ' + reportCode });
+          return;
+        }
+      }
+      if (navigator.share) {
+        await navigator.share({ title: 'Проверка связи ' + reportCode, text: reportText });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([reportText], { type: 'text/plain;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  });
+})();
+</script>
+</body>
+</html>
