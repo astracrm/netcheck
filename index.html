@@ -183,10 +183,17 @@
     });
   });
 
+  // Since iOS 26 Safari freezes the OS in the UA at 18_6/18_7; the real
+  // version is in Version/NN (Safari's version equals the iOS version from 26 on).
+  // Chrome/in-app browsers on iOS have no Version/, so a frozen 18.6+ stays unknown.
   function iosVersion(ua) {
     var m = ua.match(/OS (\d+)[_.](\d+)(?:[_.](\d+))? like Mac OS X/);
     if (!m) return null;
-    return m[1] + '.' + m[2] + (m[3] ? '.' + m[3] : '');
+    var os = m[1] + '.' + m[2] + (m[3] ? '.' + m[3] : '');
+    var v = ua.match(/Version\/(\d+)\.(\d+)(?:\.(\d+))?/);
+    if (v && parseInt(v[1], 10) >= 26) return { ver: v[1] + '.' + v[2] + (v[3] ? '.' + v[3] : ''), major: parseInt(v[1], 10), note: 'по версии Safari; в User-Agent указано ' + os };
+    if (parseInt(m[1], 10) === 18 && parseInt(m[2], 10) >= 6) return { ver: os + ' или новее', major: 18, note: 'браузер может скрывать версию, возможно iOS 26+' };
+    return { ver: os, major: parseInt(m[1], 10), note: '' };
   }
 
   async function getJson(url, ms, headers) {
@@ -256,7 +263,7 @@
     L.push('Код проверки: ' + reportCode);
     L.push('Начало: ' + localStamp(startedAt) + '  |  ' + isoUtc(startedAt));
     L.push('Устройство: ' + ua);
-    if (ios) L.push('iOS: ' + ios + (parseInt(ios, 10) >= 26 ? '  (iOS 26+: TLS ClientHello с X25519MLKEM768, около 1,5 КБ)' : ''));
+    if (ios) L.push('iOS: ' + ios.ver + (ios.note ? '  (' + ios.note + ')' : '') + (ios.major >= 26 ? '  (iOS 26+: TLS ClientHello с X25519MLKEM768, около 1,5 КБ)' : ''));
     L.push('Интернет (со слов): ' + (answers.net || 'не указан'));
     L.push('Оператор (со слов): ' + (($('isp').value || '').trim() || 'не указан'));
     L.push('Приложение сейчас работает (со слов): ' + (answers.app || 'не указано'));
