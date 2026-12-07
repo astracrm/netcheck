@@ -301,7 +301,7 @@
       for (var t of ['A', 'AAAA']) {
         var r = await getJson(dnsSources[i].url(t), 6000, dnsSources[i].h);
         var val = r.ok
-          ? ((r.data.Answer || []).map(function (a) { return a.data; }).join(', ') || 'пусто')
+          ? ((r.data.Answer || []).filter(function (a) { return a.type === 1 || a.type === 28; }).map(function (a) { return a.data; }).join(', ') || 'пусто')
           : 'ошибка: ' + r.err;
         L.push(dnsSources[i].name + ' ' + t + ': ' + val);
       }
